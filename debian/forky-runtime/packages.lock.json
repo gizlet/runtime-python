@@ -1,0 +1,175 @@
+{
+ "architecture": "arm64",
+ "packages": [
+  {
+   "name": "libdeflate0",
+   "path": "pool/main/libd/libdeflate/libdeflate0_1.25-1.1_arm64.deb",
+   "sha256": "03b74c6c5be7982e0cfe6e3bcfe2a2c595297b6692aa34e220ca296438652d66",
+   "size": 41656,
+   "standalone": true,
+   "version": "1.25-1.1"
+  },
+  {
+   "name": "libfreetype6",
+   "path": "pool/main/f/freetype/libfreetype6_2.15.0+dfsg-1_arm64.deb",
+   "sha256": "3d709de16d409e0164b0d20453ad209f00035cf0435afb74dde23cd69d8cadaf",
+   "size": 488500,
+   "standalone": true,
+   "version": "2.15.0+dfsg-1"
+  },
+  {
+   "name": "libgraphite2-3",
+   "path": "pool/main/g/graphite2/libgraphite2-3_1.3.15-3_arm64.deb",
+   "sha256": "ffff99a843c922e87e1797e9a38e10ea8782b1786952226c8b4f42f77ed6a602",
+   "size": 69764,
+   "standalone": true,
+   "version": "1.3.15-3"
+  },
+  {
+   "name": "libharfbuzz0b",
+   "path": "pool/main/h/harfbuzz/libharfbuzz0b_14.4.0+ds-1_arm64.deb",
+   "sha256": "08b46fcd29ffe1d5f79df4a4dd92b1c1320d4df31b5d535c856742619baf66b8",
+   "size": 492256,
+   "standalone": true,
+   "version": "14.4.0+ds-1"
+  },
+  {
+   "name": "libjbig0",
+   "path": "pool/main/j/jbigkit/libjbig0_2.1-6.1+b3_arm64.deb",
+   "sha256": "646f07ee43601d65802ba26a3ca8c4cac195f4cfbcc521d70103ef865671301e",
+   "size": 30176,
+   "standalone": true,
+   "version": "2.1-6.1+b3"
+  },
+  {
+   "name": "libjpeg62-turbo",
+   "path": "pool/main/libj/libjpeg-turbo/libjpeg62-turbo_3.1.3-4_arm64.deb",
+   "sha256": "e494cbc89f909d3f65c8f7013bcaba92456d2e9f9f09abecebba306a1bad0e16",
+   "size": 217496,
+   "standalone": true,
+   "version": "1:3.1.3-4"
+  },
+  {
+   "name": "liblerc4",
+   "path": "pool/main/l/lerc/liblerc4_4.3.0+ds-2_arm64.deb",
+   "sha256": "b9a028cbec940e663c2d2c84ac55d17cb9ff9fdd469fce5e97af7e4a1d2d02e9",
+   "size": 151504,
+   "standalone": true,
+   "version": "4.3.0+ds-2"
+  },
+  {
+   "name": "liblzma5",
+   "path": "pool/main/x/xz-utils/liblzma5_5.8.4-1_arm64.deb",
+   "sha256": "7f154b61a6dbeb833e8dcc8e0bce2fb3ba0e30a61e4c46179ee5fdbee05a9c41",
+   "size": 342208,
+   "standalone": true,
+   "version": "5.8.4-1"
+  },
+  {
+   "name": "libncursesw6",
+   "path": "pool/main/n/ncurses/libncursesw6_6.6+20260608-2_arm64.deb",
+   "sha256": "a27d49cd2f7c3b02caf56b59d2c52f7bbf9d18dcbc8f96c412cf767b6b36c43e",
+   "size": 125308,
+   "standalone": true,
+   "version": "6.6+20260608-2"
+  },
+  {
+   "name": "libopusfile0",
+   "path": "pool/main/o/opusfile/libopusfile0_0.12-4+b4_arm64.deb",
+   "sha256": "af9e081e30a4e320663bc5cf399cd84ac199ca0950b121d04264f956ebda6833",
+   "size": 39952,
+   "standalone": true,
+   "version": "0.12-4+b4"
+  },
+  {
+   "name": "libpng16-16t64",
+   "path": "pool/main/libp/libpng1.6/libpng16-16t64_1.6.59-1_arm64.deb",
+   "sha256": "ce774653bdd2fc0b284d7c98f61c2ec84605d660e0f6d528979e961a71b5c241",
+   "size": 276464,
+   "standalone": true,
+   "version": "1.6.59-1"
+  },
+  {
+   "name": "libsdl2-image-2.0-0",
+   "path": "pool/main/libs/libsdl2-image/libsdl2-image-2.0-0_2.8.12+dfsg-2_arm64.deb",
+   "sha256": "09b3480ae9e425c482a85c8d2d3bf29d91c0921145fc6629676162250ab0ee63",
+   "size": 59244,
+   "standalone": true,
+   "version": "2.8.12+dfsg-2"
+  },
+  {
+   "name": "libsdl2-mixer-2.0-0",
+   "path": "pool/main/libs/libsdl2-mixer/libsdl2-mixer-2.0-0_2.8.2+dfsg-1_arm64.deb",
+   "sha256": "ee9092fc063ea1de6f98e825b79508ff0850fd60a7c4cfb0d205a73007bb3fdc",
+   "size": 79768,
+   "standalone": true,
+   "version": "2.8.2+dfsg-1"
+  },
+  {
+   "name": "libsdl2-ttf-2.0-0",
+   "path": "pool/main/libs/libsdl2-ttf/libsdl2-ttf-2.0-0_2.24.0+dfsg-3+b1_arm64.deb",
+   "sha256": "39ed0f45361c5735ad752a6132be2d32995969a1fa0e5f2429de43bebd7f710a",
+   "size": 28756,
+   "standalone": true,
+   "version": "2.24.0+dfsg-3+b1"
+  },
+  {
+   "name": "libtiff6",
+   "path": "pool/main/t/tiff/libtiff6_4.7.2-1_arm64.deb",
+   "sha256": "f9d9dcecd56355c783d697e73669b3e375ea9afeb0028d9813160bb3134075c2",
+   "size": 357960,
+   "standalone": true,
+   "version": "4.7.2-1"
+  },
+  {
+   "name": "libuuid1",
+   "path": "pool/main/u/util-linux/libuuid1_2.42.4-1_arm64.deb",
+   "sha256": "a328012faba3f0ce224a61571a77b0798dbd783303aa436277c7909ed77800a9",
+   "size": 33092,
+   "standalone": true,
+   "version": "2.42.4-1"
+  },
+  {
+   "name": "libvorbisfile3",
+   "path": "pool/main/libv/libvorbis/libvorbisfile3_1.3.7-3+b2_arm64.deb",
+   "sha256": "27e0645eb64b100699df5022a85a507567bf348e3c194408eaf56e430309bea9",
+   "size": 20264,
+   "standalone": true,
+   "version": "1.3.7-3+b2"
+  },
+  {
+   "name": "libwebpdemux2",
+   "path": "pool/main/libw/libwebp/libwebpdemux2_1.6.0-0.1_arm64.deb",
+   "sha256": "fd315ecc6771d3d94eb00775b5ec6cdd70a14aecda4896ccf531de6c3bd3f37f",
+   "size": 113480,
+   "standalone": true,
+   "version": "1.6.0-0.1"
+  },
+  {
+   "name": "libxmp4",
+   "path": "pool/main/libx/libxmp/libxmp4_4.7.4-1_arm64.deb",
+   "sha256": "9a07c935e5993955aeb339c5d407666776bd77ce9b6aed28465cb0b7afb70adf",
+   "size": 305884,
+   "standalone": true,
+   "version": "4.7.4-1"
+  },
+  {
+   "name": "media-types",
+   "path": "pool/main/m/media-types/media-types_14.0.0_all.deb",
+   "sha256": "c835983e7cfeac12fc5db143d5de009444e800ddc40eeb439fb556a6b9e99243",
+   "size": 30760,
+   "standalone": true,
+   "version": "14.0.0"
+  },
+  {
+   "name": "tzdata",
+   "path": "pool/main/t/tzdata/tzdata_2026f-1_all.deb",
+   "sha256": "7ef210d4dfaca780b16cfbd307c4a38d0408b24e6774bde541a45b8ffe742b9f",
+   "size": 263396,
+   "standalone": true,
+   "version": "2026f-1"
+  }
+ ],
+ "snapshot": "20261208T000000Z",
+ "suite": "forky"
+}

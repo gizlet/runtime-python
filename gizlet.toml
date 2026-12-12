@@ -1,0 +1,23 @@
+id = "io.gizlet.runtime-python"
+name = "Python 3.11 + Pygame Runtime"
+version = "3.11.18"
+kind = "runtime"
+description = "Shared CPython 3.11 + Pygame CE ARM64 runtime for Gizlet OS PortMaster ports and Python games, linking Runtime 1 SDL2, Mesa EGL/GLES, ALSA, OpenSSL, and glibc."
+color = "#3776AB"
+license = "GPL-2.0-or-later"
+runtime = 1
+
+[names]
+zh-CN = "Python 3.11 + Pygame 运行时"
+
+[descriptions]
+zh-CN = "适用于 Gizlet OS PortMaster 移植游戏与 Python 游戏的共享 CPython 3.11 + Pygame CE 运行时，复用 Runtime 1 的 SDL2、Mesa EGL/GLES、ALSA、OpenSSL 与 glibc。"
+
+[links]
+website = "https://github.com/gizlet/runtime-python"
+
+[[packages]]
+target = "aarch64-unknown-linux-gnu"
+tier = "lite"
+rootfs = "runtime.sqfs"
+mount_names = ["python_3.11.squashfs", "python3.squashfs"]

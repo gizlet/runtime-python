@@ -1,0 +1,32 @@
+{
+ "snapshot": "20261208T000000Z",
+ "suite": "forky",
+ "architecture": "arm64",
+ "required": false,
+ "packages": [],
+ "standalone": [
+  "libdeflate0",
+  "libfreetype6",
+  "libgraphite2-3",
+  "libharfbuzz0b",
+  "libjbig0",
+  "libjpeg62-turbo",
+  "liblerc4",
+  "liblzma5",
+  "libncursesw6",
+  "libopusfile0",
+  "libpng16-16t64",
+  "libsdl2-image-2.0-0",
+  "libsdl2-mixer-2.0-0",
+  "libsdl2-ttf-2.0-0",
+  "libtiff6",
+  "libuuid1",
+  "libvorbisfile3",
+  "libwebpdemux2",
+  "libxmp4",
+  "media-types",
+  "tzdata"
+ ],
+ "prefer": {},
+ "exclude": []
+}
