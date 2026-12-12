@@ -11,6 +11,7 @@
   "libc6",
   "libdisplay-info3",
   "libdrm2",
+  "libedit2",
   "libegl-mesa0",
   "libegl1",
   "libflac14",

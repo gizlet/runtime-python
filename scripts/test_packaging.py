@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for Schema 3 Python 3 + Pygame runtime manifest, .gzl packaging, and notice generation."""
+"""Unit tests for Schema 3 Python 3.11 + Pygame runtime manifest, .gzl packaging, and notice generation."""
 
 import json
 from pathlib import Path
@@ -30,7 +30,7 @@ class PackagingTests(unittest.TestCase):
             self.assertEqual(manifest["rootfs"], "runtime.sqfs")
             self.assertEqual(
                 manifest["mount_names"],
-                ["python_3.11.squashfs", "python_3.12.squashfs", "python_3.13.squashfs", "python3.squashfs"],
+                ["python_3.11.squashfs", "python3.squashfs"],
             )
             self.assertNotIn("entry", manifest)
             self.assertNotIn("license", manifest)
@@ -67,15 +67,16 @@ class PackagingTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             out = Path(tmp) / "NOTICE.md"
             subprocess.run(
-                [sys.executable, str(PROJECT / "scripts/notice.py"), str(PROJECT), "3.14.10-dev.1", str(out)],
+                [sys.executable, str(PROJECT / "scripts/notice.py"), str(PROJECT), "3.11.18-dev.1", str(out)],
                 check=True,
             )
             text = out.read_text(encoding="utf-8")
+            self.assertIn("3.11.18", text)
             self.assertIn("2.5.8", text)
             self.assertIn("2.32.10", text)
             self.assertIn("20261208T000000Z", text)
             self.assertIn("python_3.11.squashfs", text)
-            self.assertIn("io.gizlet.runtime-python-3.14.10-dev.1-source.tar", text)
+            self.assertIn("io.gizlet.runtime-python-3.11.18-dev.1-source.tar", text)
             self.assertIn("libsdl2-image-2.0-0", text)
             self.assertIn("libsdl2-mixer-2.0-0", text)
             self.assertIn("libsdl2-ttf-2.0-0", text)

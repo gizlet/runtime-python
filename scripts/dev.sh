@@ -24,10 +24,10 @@ bazel_test() { bazel test ${BAZEL_FLAGS:-} "$@"; }
 
 case ${1:-} in
     build)
-        bazel_build //engine:pygame-ce //engine:runtime
+        bazel_build //engine:cpython //engine:pygame-ce //engine:runtime
         ;;
     test)
-        sh -n engine/build_pygame.sh engine/package_python.sh \
+        sh -n engine/build_cpython.sh engine/build_pygame.sh engine/package_python.sh \
             bazel/build_sysroot.sh bazel/build_sdl2.sh bazel/build_runtime1_fixture.sh \
             scripts/dev.sh scripts/ci.sh
         bash -n engine/smoke_python.sh
@@ -85,8 +85,6 @@ assert m["tier"] == pkg["tier"], m
 assert m["rootfs"] == pkg["rootfs"] == "runtime.sqfs", m
 assert m["mount_names"] == pkg["mount_names"] == [
     "python_3.11.squashfs",
-    "python_3.12.squashfs",
-    "python_3.13.squashfs",
     "python3.squashfs",
 ], m
 assert "entry" not in m, m

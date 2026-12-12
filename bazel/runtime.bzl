@@ -143,6 +143,11 @@ def _engine_runtime_sqfs_impl(ctx):
         ctx.file.script: "package.sh",
         ctx.file.payload: "payload.tar.gz",
     }
+    for label, guest_name in ctx.attr.extra_inputs.items():
+        files = label.files.to_list()
+        if len(files) != 1:
+            fail("%s must provide exactly one file for %s" % (label.label, guest_name))
+        inputs[files[0]] = guest_name
     for deb in ctx.files.debs:
         inputs[deb] = "debs/" + deb.basename
     for label, guest_name in ctx.attr.notices.items():
@@ -181,6 +186,7 @@ engine_runtime_sqfs = rule(
     attrs = KRUN_ATTRS | {
         "cpus": attr.int(default = 4),
         "debs": attr.label(allow_files = [".deb"]),
+        "extra_inputs": attr.label_keyed_string_dict(allow_files = True),
         "mem": attr.int(default = 4096),
         "meta_out": attr.output(),
         "notices": attr.label_keyed_string_dict(allow_files = True),

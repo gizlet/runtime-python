@@ -1,16 +1,19 @@
 #!/bin/bash
-# Smoke verification for io.gizlet.runtime-python inside the forky VM/namespace:
+# Smoke verification for io.gizlet.runtime-python (CPython 3.11.18 + Pygame CE 2.5.8)
+# inside the forky VM/namespace:
 #   1. Unpacks runtime.sqfs to a non-standard read-only mount path (with spaces).
 #   2. Asserts zero duplicate libc6 / Mesa / ALSA / SDL2 libraries, zero absolute symlinks,
 #      and zero RPATH/RUNPATH across all ELF binaries and extensions.
 #   3. Unpacks Runtime 1 fixture and verifies ld-linux-aarch64.so.1 --list has 0 missing deps
-#      across libexec/python3.14, lib/*.so*, lib-dynload/*.so, and pygame/**/*.so.
+#      across libexec/python3.11, lib/*.so*, lib-dynload/*.so, and pygame/**/*.so.
 #   4. Runs comprehensive verification under unprivileged UID 20001 / GID 20001 with
 #      NoNewPrivs=1 against the read-only non-standard mount path and Runtime 1 fixture:
-#        - python3/python/python3.11..3.14 --version and -I isolated mode
-#        - bin/activate sourcing
-#        - LD_BIND_NOW=1 + RTLD_NOW symbol resolution across all stdlib & pygame C extensions
-#          and libSDL2_{image,mixer,ttf}
+#        - python3/python/python3.11 --version, -I isolated mode, polluted PYTHONHOME override
+#        - bin/activate sourcing (including PYTHONTZPATH)
+#        - zoneinfo lookup with /usr/share/zoneinfo masked out in a private mount namespace
+#          (proving PYTHONTZPATH reads bundled $rootfs/share/zoneinfo without system tzdata)
+#        - LD_BIND_NOW=1 + RTLD_NOW symbol resolution across all stdlib & cp311 pygame C
+#          extensions and libSDL2_{image,mixer,ttf}
 #        - SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy pygame.init(), display, surface/draw,
 #          PNG/BMP image save+load, SDL2_ttf & freetype font rendering, SDL2_mixer audio,
 #          subprocess [sys.executable, ...], and clean shutdown with zero orphan processes.
@@ -46,7 +49,7 @@ forbidden=$(find "$rootfs" \( \( -type f -o -type l \) \( \
     -name 'libSDL2.so*' -o -name 'libSDL2-2.0.so*' -o -name 'libSDL3*' -o -name 'libSDL.so*' -o -name 'libSDL-*' -o \
     -name 'libssl.so*' -o -name 'libcrypto.so*' -o \
     -name 'libz.so*' -o -name 'libbz2.so*' -o -name 'libzstd.so*' -o \
-    -name 'libsqlite3.so*' -o -name 'libexpat.so*' -o -name 'libffi.so*' \
+    -name 'libsqlite3.so*' -o -name 'libexpat.so*' -o -name 'libffi.so*' -o -name 'libedit.so*' \
 \) \) -o -type d -name 'dri' -o -type d -name 'gconv' -o -type d -name 'alsa-lib')
 [ -z "$forbidden" ] || { echo "FAIL: forbidden system libraries in runtime.sqfs: $forbidden" >&2; exit 1; }
 
@@ -55,37 +58,36 @@ abs_links=$(find "$rootfs" -type l -lname '/*')
 
 # Assert stripped stdlib directories are absent.
 for bloat in \
-    lib/python3.14/test \
-    lib/python3.14/idlelib \
-    lib/python3.14/tkinter \
-    lib/python3.14/turtledemo \
-    lib/python3.14/ensurepip \
-    lib/python3.14/pydoc_data; do
+    lib/python3.11/test \
+    lib/python3.11/idlelib \
+    lib/python3.11/tkinter \
+    lib/python3.11/turtledemo \
+    lib/python3.11/ensurepip \
+    lib/python3.11/pydoc_data; do
     [ ! -e "$rootfs/$bloat" ] || { echo "FAIL: unexpected bloat $bloat in runtime.sqfs" >&2; exit 1; }
 done
 
-# Assert expected entrypoints, aliases, and notices exist.
+# Assert expected entrypoints, cp311 extensions, and notices exist.
 for req in \
     bin/python3 \
     bin/python \
-    bin/python3.14 \
-    bin/python3.13 \
-    bin/python3.12 \
     bin/python3.11 \
     bin/activate \
-    libexec/python3.14 \
+    libexec/python3.11 \
     usr/bin/python3 \
     usr/bin/python \
+    usr/bin/python3.11 \
     lib/libSDL2_image-2.0.so.0 \
     lib/libSDL2_mixer-2.0.so.0 \
     lib/libSDL2_ttf-2.0.so.0 \
-    lib/python3/dist-packages/pygame/__init__.py \
-    lib/python3/dist-packages/pygame/freesansbold.ttf \
-    lib/python3.14/site-packages/pygame/__init__.py \
+    lib/python3.11/site-packages/pygame/__init__.py \
+    lib/python3.11/site-packages/pygame/base.cpython-311-aarch64-linux-gnu.so \
+    lib/python3.11/site-packages/pygame/freesansbold.ttf \
+    share/zoneinfo/Asia/Shanghai \
+    share/doc/python3.11/copyright \
     share/doc/pygame-ce/copyright \
     share/doc/runtime-python/copyright \
-    share/doc/libncursesw6/copyright \
-    share/doc/libpython3.14-stdlib/copyright; do
+    share/doc/libncursesw6/copyright; do
     [ -e "$rootfs/$req" ] || { echo "FAIL: missing $req in runtime.sqfs" >&2; exit 1; }
 done
 
@@ -145,15 +147,15 @@ run_unpriv() {
 echo "=== Running non-root UID 20001 smoke checks from non-standard read-only mount ==="
 
 # 4a. Check python3 --version and all symlink aliases (without caller setting PYTHONHOME or LD_LIBRARY_PATH!).
-for bin_alias in bin/python3 bin/python bin/python3.14 bin/python3.13 bin/python3.12 bin/python3.11 usr/bin/python3 usr/bin/python; do
+for bin_alias in bin/python3 bin/python bin/python3.11 usr/bin/python3 usr/bin/python usr/bin/python3.11; do
     ver=$(run_unpriv "$rootfs/$bin_alias" --version)
     echo "  $bin_alias -> $ver"
-    printf '%s\n' "$ver" | grep -q '^Python 3\.14\.10$'
+    printf '%s\n' "$ver" | grep -q '^Python 3\.11\.18$'
 done
 
 # 4b. Check isolated mode (-I), stdin 0-arg execution, and polluted PYTHONHOME override.
 iso_ver=$(run_unpriv "$rootfs/bin/python3" -I --version)
-printf '%s\n' "$iso_ver" | grep -q '^Python 3\.14\.10$'
+printf '%s\n' "$iso_ver" | grep -q '^Python 3\.11\.18$'
 stdin_out=$(printf 'print("STDIN_OK")\n' | run_unpriv "$rootfs/bin/python3")
 [ "$stdin_out" = "STDIN_OK" ] || { echo "FAIL: stdin execution returned '$stdin_out'" >&2; exit 1; }
 override_prefix=$(run_unpriv env PYTHONHOME=/usr "$rootfs/bin/python3" -c 'import sys; print(sys.prefix)')
@@ -163,13 +165,33 @@ override_prefix=$(run_unpriv env PYTHONHOME=/usr "$rootfs/bin/python3" -c 'impor
 act_out=$(run_unpriv /bin/bash -eu -c '
     source "$1/bin/activate"
     python3 --version
-    python -c "import sys; assert sys.prefix == \"$1\", sys.prefix; print(\"ACTIVATE_OK\")"
+    python -c "import os, sys, zoneinfo; assert sys.prefix == \"$1\", sys.prefix; assert zoneinfo.TZPATH == (os.path.join(\"$1\", \"share/zoneinfo\"),), zoneinfo.TZPATH; print(\"ACTIVATE_OK\")"
     deactivate
 ' _ "$rootfs")
 echo "$act_out"
 printf '%s\n' "$act_out" | grep -q 'ACTIVATE_OK'
 
-# 4d. Comprehensive Python + Pygame + RTLD_NOW symbol & functional verification under UID 20001 + NoNewPrivs=1.
+# 4d. Verify zoneinfo reads bundled $rootfs/share/zoneinfo even when system /usr/share/zoneinfo is empty.
+tz_out=$(unshare -m /bin/bash -eu -c '
+    if [ -d /usr/share/zoneinfo ]; then
+        mount -t tmpfs -o mode=0755,size=1m tmpfs /usr/share/zoneinfo
+    fi
+    setpriv --reuid=20001 --regid=20001 --clear-groups --no-new-privs \
+        env -i PATH=/usr/bin:/bin HOME="$3" GIZLET_RUNTIME_1="$2" \
+        "$1/bin/python3" -c "
+import os, pathlib, zoneinfo
+assert not any(pathlib.Path(\"/usr/share/zoneinfo\").iterdir()) if pathlib.Path(\"/usr/share/zoneinfo\").is_dir() else True
+assert zoneinfo.TZPATH == (os.path.join(\"$1\", \"share/zoneinfo\"),), zoneinfo.TZPATH
+tz = zoneinfo.ZoneInfo(\"Asia/Shanghai\")
+assert tz.key == \"Asia/Shanghai\"
+assert zoneinfo.ZoneInfo(\"UTC\").key == \"UTC\"
+print(\"ZONEINFO_BUNDLED_OK\")
+"
+' _ "$rootfs" "$rt1" "$u_home")
+echo "$tz_out"
+printf '%s\n' "$tz_out" | grep -q 'ZONEINFO_BUNDLED_OK'
+
+# 4e. Comprehensive CPython 3.11 + Pygame CE + RTLD_NOW symbol & functional verification under UID 20001 + NoNewPrivs=1.
 run_unpriv "$rootfs/bin/python3" - "$rootfs" "$u_home/tmp" <<'PY'
 import ctypes
 import importlib
@@ -180,12 +202,15 @@ import pathlib
 import struct
 import subprocess
 import sys
+import sysconfig
 import wave
 
 rootfs = pathlib.Path(sys.argv[1]).resolve()
 tmpdir = pathlib.Path(sys.argv[2])
 
-# Verify non-root UID 20001 and NoNewPrivs=1.
+# Verify CPython 3.11 ABI, non-root UID 20001, and NoNewPrivs=1.
+assert sys.version_info[:2] == (3, 11), f"expected Python 3.11, got {sys.version_info}"
+assert sysconfig.get_config_var("EXT_SUFFIX") == ".cpython-311-aarch64-linux-gnu.so", sysconfig.get_config_var("EXT_SUFFIX")
 assert os.getuid() == 20001, f"expected uid 20001, got {os.getuid()}"
 assert os.getgid() == 20001, f"expected gid 20001, got {os.getgid()}"
 status = pathlib.Path("/proc/self/status").read_text()
@@ -216,21 +241,22 @@ for libname in (
 
 # Verify stdlib C extensions resolve cleanly with RTLD_NOW.
 stdlib_mods = [
-    "_asyncio", "_bz2", "_ctypes", "_curses", "_curses_panel", "_dbm",
+    "_asyncio", "_bz2", "_ctypes", "_curses", "_curses_panel",
     "_decimal", "_hashlib", "_lzma", "_multiprocessing", "_queue",
-    "_sqlite3", "_ssl", "_uuid", "_zoneinfo", "_zstd", "mmap",
-    "readline", "resource", "termios", "zlib",
+    "_sqlite3", "_ssl", "_uuid", "_zoneinfo", "mmap",
+    "pyexpat", "readline", "resource", "termios", "zlib",
     "json", "sqlite3", "ssl", "urllib.parse", "zoneinfo",
 ]
 for mod in stdlib_mods:
     importlib.import_module(mod)
 
-# Verify zoneinfo works using bundled tzdata.
+# Verify zoneinfo TZPATH points strictly to the bundled share/zoneinfo.
 import zoneinfo
+assert zoneinfo.TZPATH == (str(rootfs / "share/zoneinfo"),), zoneinfo.TZPATH
 assert zoneinfo.ZoneInfo("UTC").key == "UTC"
 assert zoneinfo.ZoneInfo("Asia/Shanghai").key == "Asia/Shanghai"
 
-# Verify EVERY compiled .so extension under pygame/ imports cleanly with RTLD_NOW!
+# Verify EVERY compiled cp311 .so extension under pygame/ imports cleanly with RTLD_NOW!
 import pygame
 pg_root = pathlib.Path(pygame.__file__).resolve().parent
 assert str(pg_root).startswith(str(rootfs)), f"pygame loaded from outside mount: {pg_root}"
@@ -239,11 +265,12 @@ assert importlib.metadata.version("pygame-ce") == "2.5.8"
 pg_sos = sorted(pg_root.rglob("*.so"))
 assert len(pg_sos) >= 20, f"expected >=20 pygame C extensions, found {len(pg_sos)}"
 for so in pg_sos:
+    assert so.name.endswith(".cpython-311-aarch64-linux-gnu.so"), f"unexpected ABI tag on {so.name}"
     rel = so.relative_to(pg_root)
     mod_parts = ["pygame"] + list(rel.parts[:-1]) + [rel.name.split(".")[0]]
     mod_name = ".".join(mod_parts)
     importlib.import_module(mod_name)
-print(f"Imported all {len(pg_sos)} pygame C extensions with RTLD_NOW (0 unresolved symbols).")
+print(f"Imported all {len(pg_sos)} cp311 pygame C extensions with RTLD_NOW (0 unresolved symbols).")
 
 # Full Pygame end-to-end smoke test under dummy video + dummy audio.
 passed, failed = pygame.init()
@@ -273,7 +300,7 @@ assert text_surf.get_width() > 0 and text_surf.get_height() > 0
 
 import pygame.freetype
 ft_font = pygame.freetype.Font(None, 20)
-ft_surf, ft_rect = ft_font.render("Python 3.14", (255, 255, 255))
+ft_surf, ft_rect = ft_font.render("Python 3.11", (255, 255, 255))
 assert ft_rect.width > 0 and ft_rect.height > 0
 
 # Test SDL2_mixer with an in-memory WAV sample.

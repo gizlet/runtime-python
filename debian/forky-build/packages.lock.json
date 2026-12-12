@@ -471,6 +471,13 @@
    "version": "1.2.1-1"
   },
   {
+   "name": "libbsd-dev",
+   "path": "pool/main/libb/libbsd/libbsd-dev_0.12.2-3_arm64.deb",
+   "sha256": "693b0e3808d84d446eb938733daa3dc18da359b39fb504694aa929f6fb414a18",
+   "size": 258636,
+   "version": "0.12.2-3"
+  },
+  {
    "name": "libbsd0",
    "path": "pool/main/libb/libbsd/libbsd0_0.12.2-3_arm64.deb",
    "sha256": "2e4ebe1b975367700ae4a45970e67a6c477043b891827f09c941ea5859f6a8ca",
@@ -735,6 +742,13 @@
    "sha256": "1df69d19f0b01148abbd589e80db5b4aa39bf4e0b9409ca1b3fa458acea2baa0",
    "size": 37084,
    "version": "2.4.134-3"
+  },
+  {
+   "name": "libedit-dev",
+   "path": "pool/main/libe/libedit/libedit-dev_3.1-20260512-1_arm64.deb",
+   "sha256": "0829acfd9089f7c6e566b9f15ac8b3e9de4a09e1f7b1bb81d5a48f6f372a7029",
+   "size": 112168,
+   "version": "3.1-20260512-1"
   },
   {
    "name": "libedit2",
@@ -1353,6 +1367,13 @@
    "version": "1:5.47-4"
   },
   {
+   "name": "libmd-dev",
+   "path": "pool/main/libm/libmd/libmd-dev_1.3.0-1_arm64.deb",
+   "sha256": "f0e52ae1f40d416d288f8c42101e6ab26b7dbc44493b06c7c1ddf4e5fa082130",
+   "size": 65716,
+   "version": "1.3.0-1"
+  },
+  {
    "name": "libmd0",
    "path": "pool/main/libm/libmd/libmd0_1.3.0-1_arm64.deb",
    "sha256": "7237eae7065e13453f7766f5bccb72cf7d062f87c59c783dfca391f5936f347e",
@@ -1407,6 +1428,20 @@
    "sha256": "858f17e9fe2cc398bf2be684ab70747002a85853fb612f8cca50b0608594ebef",
    "size": 62280,
    "version": "1.33.7-1"
+  },
+  {
+   "name": "libncurses-dev",
+   "path": "pool/main/n/ncurses/libncurses-dev_6.6+20260608-2_arm64.deb",
+   "sha256": "727bdfb536231c66deb8e02c6e98becdb723e3ed6d64438543a143960bf9c141",
+   "size": 343764,
+   "version": "6.6+20260608-2"
+  },
+  {
+   "name": "libncurses6",
+   "path": "pool/main/n/ncurses/libncurses6_6.6+20260608-2_arm64.deb",
+   "sha256": "bc82babdd1178af32de0ae0667abe8d81b0787bf4dc77e12aa09cf23f57825fe",
+   "size": 97240,
+   "version": "6.6+20260608-2"
   },
   {
    "name": "libncursesw6",
@@ -1654,20 +1689,6 @@
    "version": "3.14.8-1"
   },
   {
-   "name": "libpython3.14",
-   "path": "pool/main/p/python3.14/libpython3.14_3.14.10-1_arm64.deb",
-   "sha256": "a8126ac3262f363b5f8ece98872825e68f5f39a84515512c74b9da1e936c56b7",
-   "size": 2294684,
-   "version": "3.14.10-1"
-  },
-  {
-   "name": "libpython3.14-dev",
-   "path": "pool/main/p/python3.14/libpython3.14-dev_3.14.10-1_arm64.deb",
-   "sha256": "016a2df21bae66c0b3ee5c458f2bc607ea6a5864079a797c5110887e255efe76",
-   "size": 5384364,
-   "version": "3.14.10-1"
-  },
-  {
    "name": "libpython3.14-minimal",
    "path": "pool/main/p/python3.14/libpython3.14-minimal_3.14.10-1_arm64.deb",
    "sha256": "97086d9d8e58072d264382d7057aa475b0d319bbbdb809e95572e599e4ac9351",
@@ -1899,11 +1920,25 @@
    "version": "3.54.1-2"
   },
   {
+   "name": "libsqlite3-dev",
+   "path": "pool/main/s/sqlite3/libsqlite3-dev_3.54.1-2_arm64.deb",
+   "sha256": "6efadc739fac6aaeaf4920d16e9149ee1e629296b788c53ac18a2ac1af547a9d",
+   "size": 1121124,
+   "version": "3.54.1-2"
+  },
+  {
    "name": "libssh2-1t64",
    "path": "pool/main/libs/libssh2/libssh2-1t64_1.11.1-6_arm64.deb",
    "sha256": "224bf699e0e6d36e7cfb74b9c0d1b9250fc97e6ba2ab9107b3c1e588b570cd1f",
    "size": 235220,
    "version": "1.11.1-6"
+  },
+  {
+   "name": "libssl-dev",
+   "path": "pool/main/o/openssl/libssl-dev_3.6.5-2_arm64.deb",
+   "sha256": "e230cce181d044ed6b6a0f858ea2a5e5b695bf30b00aa923939521ddedca9dcc",
+   "size": 3443168,
+   "version": "3.6.5-2"
   },
   {
    "name": "libssl3t64",
@@ -2722,13 +2757,6 @@
    "path": "pool/main/p/python3.14/python3.14_3.14.10-1_arm64.deb",
    "sha256": "d7a763075b50c7aeddc66b44d90a1c8298f8bafd2259b76803b7d652bfc3e646",
    "size": 883532,
-   "version": "3.14.10-1"
-  },
-  {
-   "name": "python3.14-dev",
-   "path": "pool/main/p/python3.14/python3.14-dev_3.14.10-1_arm64.deb",
-   "sha256": "423c299847f537fadf9def98fa4a43bff04cbb5e188f0db52aa0783c805bd6fd",
-   "size": 508348,
    "version": "3.14.10-1"
   },
   {

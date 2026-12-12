@@ -189,6 +189,7 @@ def main() -> None:
         upstream_dir.mkdir()
         debian_dir.mkdir()
 
+        fetch_verified(up["PYTHON_URL"], up["PYTHON_SHA256"], upstream_dir / up["PYTHON_ARCHIVE"], cache_dir)
         fetch_verified(up["PYGAME_CE_URL"], up["PYGAME_CE_SHA256"], upstream_dir / up["PYGAME_CE_ARCHIVE"], cache_dir)
         fetch_verified(up["SDL2_URL"], up["SDL2_SHA256"], upstream_dir / up["SDL2_ARCHIVE"], cache_dir)
 

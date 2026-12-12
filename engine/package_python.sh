@@ -1,5 +1,5 @@
 #!/bin/sh
-# Packages a lean, relocatable ARM64 Python 3.14 + Pygame CE 2.5.8 runtime.sqfs
+# Packages a lean, relocatable ARM64 CPython 3.11.18 + Pygame CE 2.5.8 runtime.sqfs
 # aligned to Debian forky (20261208T000000Z) and Gizlet OS Runtime 1, with zero
 # duplicate libc6 / Mesa / ALSA / SDL2 libraries.
 set -eu
@@ -8,11 +8,12 @@ out=$1
 meta_out=${2:-}
 
 unpack=/tmp/unpack
+cpython=/tmp/cpython
 payload=/tmp/payload
 root=/tmp/runtime-root
 
-mkdir -p "$unpack" "$payload" \
-    "$root/bin" "$root/libexec" "$root/lib" "$root/lib/python3/dist-packages" \
+mkdir -p "$unpack" "$cpython" "$payload" \
+    "$root/bin" "$root/libexec" "$root/lib" \
     "$root/etc" "$root/share/doc" \
     "$root/usr/bin" "$root/usr/lib" "$root/usr/share"
 
@@ -41,11 +42,12 @@ for deb in sorted(pathlib.Path("/in/debs").glob("*.deb")):
 sources_out.write_text("".join(f"{s}\n" for s in sorted(sources)), encoding="utf-8")
 PY
 
-# 1. Install CPython 3.14 ELF binary under libexec/ (invoked by relocatable bin/python3 wrapper).
-[ -f "$unpack/usr/bin/python3.14" ] || { echo "missing /usr/bin/python3.14 in unpacked debs" >&2; exit 1; }
-install -m 0755 "$unpack/usr/bin/python3.14" "$root/libexec/python3.14"
-readelf -h "$root/libexec/python3.14" | grep -q 'Machine:.*AArch64' || {
-    echo "libexec/python3.14 is not AArch64 ELF" >&2
+# 1. Unpack compiled CPython 3.11.18 and install ELF binary under libexec/.
+tar -xzf /in/cpython.tar.gz -C "$cpython"
+[ -x "$cpython/bin/python3.11" ] || { echo "missing compiled bin/python3.11" >&2; exit 1; }
+install -m 0755 "$cpython/bin/python3.11" "$root/libexec/python3.11"
+readelf -h "$root/libexec/python3.11" | grep -q 'Machine:.*AArch64' || {
+    echo "libexec/python3.11 is not AArch64 ELF" >&2
     exit 1
 }
 
@@ -58,60 +60,59 @@ done
 rm -rf "$root/lib/pkgconfig" "$root/lib/gconv" "$root/lib/dri" "$root/lib/alsa-lib"
 find "$root/lib" -maxdepth 1 \( -name '*.a' -o -name '*.la' \) -delete
 
-# 3. Install Python 3.14 stdlib and strip tests, docs, idle, tkinter, ensurepip, and test extensions.
-[ -d "$unpack/usr/lib/python3.14" ] || { echo "missing /usr/lib/python3.14 in unpacked debs" >&2; exit 1; }
-cp -a "$unpack/usr/lib/python3.14" "$root/lib/python3.14"
+# 3. Install CPython 3.11.18 stdlib and strip tests, docs, idle, tkinter, ensurepip, and build config.
+[ -d "$cpython/lib/python3.11" ] || { echo "missing lib/python3.11 in cpython archive" >&2; exit 1; }
+cp -a "$cpython/lib/python3.11" "$root/lib/python3.11"
 
 rm -rf \
-    "$root/lib/python3.14/test" \
-    "$root/lib/python3.14/idlelib" \
-    "$root/lib/python3.14/tkinter" \
-    "$root/lib/python3.14/turtledemo" \
-    "$root/lib/python3.14/turtle.py" \
-    "$root/lib/python3.14/ensurepip" \
-    "$root/lib/python3.14/pydoc_data" \
-    "$root/lib/python3.14/unittest/test" \
-    "$root/lib/python3.14/ctypes/test" \
-    "$root/lib/python3.14/sqlite3/test" \
-    "$root/lib/python3.14/venv/scripts/nt" \
-    "$root/lib/python3.14/config-3.14-aarch64-linux-gnu" \
-    "$root/lib/python3.14/sitecustomize.py" \
-    "$root/lib/python3.14/lib-dynload/"_test*.so \
-    "$root/lib/python3.14/lib-dynload/"_xxtestfuzz*.so \
-    "$root/lib/python3.14/lib-dynload/"_ctypes_test*.so \
-    "$root/lib/python3.14/lib-dynload/"xxlimited*.so \
-    "$root/lib/python3.14/lib-dynload/"xxsubtype*.so
+    "$root/lib/python3.11/test" \
+    "$root/lib/python3.11/idlelib" \
+    "$root/lib/python3.11/tkinter" \
+    "$root/lib/python3.11/turtledemo" \
+    "$root/lib/python3.11/turtle.py" \
+    "$root/lib/python3.11/ensurepip" \
+    "$root/lib/python3.11/pydoc_data" \
+    "$root/lib/python3.11/unittest/test" \
+    "$root/lib/python3.11/ctypes/test" \
+    "$root/lib/python3.11/sqlite3/test" \
+    "$root/lib/python3.11/lib2to3/tests" \
+    "$root/lib/python3.11/distutils/tests" \
+    "$root/lib/python3.11/venv/scripts/nt" \
+    "$root/lib/python3.11/config-3.11-aarch64-linux-gnu" \
+    "$root/lib/python3.11/lib-dynload/"_test*.so \
+    "$root/lib/python3.11/lib-dynload/"_xxtestfuzz*.so \
+    "$root/lib/python3.11/lib-dynload/"_ctypes_test*.so \
+    "$root/lib/python3.11/lib-dynload/"xxlimited*.so \
+    "$root/lib/python3.11/lib-dynload/"xxsubtype*.so
 
-find "$root/lib/python3.14" -type d -name '__pycache__' -exec rm -rf {} +
+find "$root/lib/python3.11" -type d -name '__pycache__' -exec rm -rf {} +
 
-# 4. Install compiled pygame-ce 2.5.8 payload into lib/python3/dist-packages/.
+# 4. Install compiled cp311 pygame-ce 2.5.8 payload into lib/python3.11/site-packages/.
 tar -xzf /in/payload.tar.gz -C "$payload"
-cp -a "$payload/dist-packages/." "$root/lib/python3/dist-packages/"
-# Also expose site-packages symlink for tools/scripts expecting lib/python3.14/site-packages.
-ln -s ../python3/dist-packages "$root/lib/python3.14/site-packages"
+mkdir -p "$root/lib/python3.11/site-packages"
+cp -a "$payload/site-packages/." "$root/lib/python3.11/site-packages/"
 
-# Regenerate clean, deterministic checked-hash bytecode with canonical paths.
-python3.14 -m compileall -q -f -j 4 --invalidation-mode=checked-hash \
+# Regenerate clean, deterministic checked-hash CPython 3.11 bytecode with canonical paths.
+"$cpython/bin/python3.11" -m compileall -q -f -j 4 --invalidation-mode=checked-hash \
     -s "$root" -p / \
-    "$root/lib/python3.14" "$root/lib/python3/dist-packages"
+    "$root/lib/python3.11"
 
 # 5. Install slim zoneinfo (without right/ and posix/ duplicates) and mime.types.
 if [ -d "$unpack/usr/share/zoneinfo" ]; then
     cp -a "$unpack/usr/share/zoneinfo" "$root/share/zoneinfo"
     rm -rf "$root/share/zoneinfo/right" "$root/share/zoneinfo/posix"
-    # Remove any absolute symlinks (such as localtime -> /etc/localtime) from zoneinfo.
     find "$root/share/zoneinfo" -type l -lname '/*' -delete
 fi
 if [ -f "$unpack/etc/mime.types" ]; then
     install -m 0644 "$unpack/etc/mime.types" "$root/etc/mime.types"
 fi
 
-# 6. Install relocatable bin/python3 wrapper, version/PortMaster aliases, and bin/activate.
+# 6. Install relocatable bin/python3 wrapper, CPython 3.11 aliases, and bin/activate.
 cat > "$root/bin/python3" <<'EOF'
 #!/bin/sh
-# Relocatable Python 3.14 launcher for io.gizlet.runtime-python.
-# Resolves PYTHONHOME, bundled runtime libraries, and Gizlet OS Runtime 1
-# regardless of where runtime.sqfs is mounted.
+# Relocatable CPython 3.11.18 launcher for io.gizlet.runtime-python.
+# Resolves PYTHONHOME, PYTHONTZPATH, bundled runtime libraries, and Gizlet OS
+# Runtime 1 regardless of where runtime.sqfs is mounted.
 set -eu
 
 self=$0
@@ -132,12 +133,17 @@ fi
 
 bin_dir=$(CDPATH='' cd -- "$(dirname -- "$self_real")" && pwd)
 root=$(CDPATH='' cd -- "$bin_dir/.." && pwd)
-python_bin="$root/libexec/python3.14"
+python_bin="$root/libexec/python3.11"
 
 export PYTHONHOME="$root"
 
-if [ -z "${TZDIR:-}" ] && [ -d "$root/share/zoneinfo" ]; then
-    export TZDIR="$root/share/zoneinfo"
+if [ -d "$root/share/zoneinfo" ]; then
+    if [ -z "${PYTHONTZPATH:-}" ]; then
+        export PYTHONTZPATH="$root/share/zoneinfo"
+    fi
+    if [ -z "${TZDIR:-}" ]; then
+        export TZDIR="$root/share/zoneinfo"
+    fi
 fi
 
 rt1=${GIZLET_RUNTIME_1:-/data/device/runtime/1}
@@ -167,7 +173,7 @@ exec "$python_bin" "$@"
 EOF
 chmod 0755 "$root/bin/python3"
 
-for alias in python python3.14 python3.13 python3.12 python3.11; do
+for alias in python python3.11; do
     ln -s python3 "$root/bin/$alias"
 done
 
@@ -196,10 +202,16 @@ fi
 
 _OLD_GIZLET_PY_PATH="${PATH:-}"
 _OLD_GIZLET_PY_PYTHONHOME="${PYTHONHOME:-}"
+_OLD_GIZLET_PY_PYTHONTZPATH="${PYTHONTZPATH:-}"
+_OLD_GIZLET_PY_TZDIR="${TZDIR:-}"
 _OLD_GIZLET_PY_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
 
 export PYTHONHOME="$_gizlet_py_root"
 export PATH="$_gizlet_py_bin:${PATH:-}"
+if [ -d "$_gizlet_py_root/share/zoneinfo" ]; then
+    export PYTHONTZPATH="$_gizlet_py_root/share/zoneinfo"
+    export TZDIR="$_gizlet_py_root/share/zoneinfo"
+fi
 case ":${LD_LIBRARY_PATH:-}:" in
     *":$_gizlet_py_root/lib:"*) ;;
     "::") export LD_LIBRARY_PATH="$_gizlet_py_root/lib" ;;
@@ -215,13 +227,25 @@ deactivate() {
     else
         unset PYTHONHOME
     fi
+    if [ -n "${_OLD_GIZLET_PY_PYTHONTZPATH:-}" ]; then
+        PYTHONTZPATH="$_OLD_GIZLET_PY_PYTHONTZPATH"
+        export PYTHONTZPATH
+    else
+        unset PYTHONTZPATH
+    fi
+    if [ -n "${_OLD_GIZLET_PY_TZDIR:-}" ]; then
+        TZDIR="$_OLD_GIZLET_PY_TZDIR"
+        export TZDIR
+    else
+        unset TZDIR
+    fi
     if [ -n "${_OLD_GIZLET_PY_LD_LIBRARY_PATH:-}" ]; then
         LD_LIBRARY_PATH="$_OLD_GIZLET_PY_LD_LIBRARY_PATH"
         export LD_LIBRARY_PATH
     else
         unset LD_LIBRARY_PATH
     fi
-    unset _OLD_GIZLET_PY_PATH _OLD_GIZLET_PY_PYTHONHOME _OLD_GIZLET_PY_LD_LIBRARY_PATH
+    unset _OLD_GIZLET_PY_PATH _OLD_GIZLET_PY_PYTHONHOME _OLD_GIZLET_PY_PYTHONTZPATH _OLD_GIZLET_PY_TZDIR _OLD_GIZLET_PY_LD_LIBRARY_PATH
     unset -f deactivate
 }
 
@@ -232,10 +256,11 @@ chmod 0644 "$root/bin/activate"
 # Relative /usr compatibility symlinks for scripts probing $mount/usr/bin/python3.
 ln -s ../../bin/python3 "$root/usr/bin/python3"
 ln -s ../../bin/python3 "$root/usr/bin/python"
-ln -s ../../lib/python3.14 "$root/usr/lib/python3.14"
+ln -s ../../bin/python3 "$root/usr/bin/python3.11"
+ln -s ../../lib/python3.11 "$root/usr/lib/python3.11"
 ln -s ../../share/doc "$root/usr/share/doc"
 
-# 7. Install full copyright notices for every included Debian package, pygame-ce, and runtime-python.
+# 7. Install full copyright notices for every included Debian package, CPython, pygame-ce, and runtime-python.
 for doc in "$unpack"/usr/share/doc/*; do
     pkg=${doc##*/}
     if [ -f "$doc/copyright" ]; then
@@ -249,7 +274,8 @@ for doc in "$unpack"/usr/share/doc/*; do
         fi
     fi
 done
-mkdir -p "$root/share/doc/pygame-ce"
+mkdir -p "$root/share/doc/python3.11" "$root/share/doc/pygame-ce"
+install -m 0644 "$cpython/doc/cpython.copyright" "$root/share/doc/python3.11/copyright"
 install -m 0644 "$payload/doc/pygame-ce.copyright" "$root/share/doc/pygame-ce/copyright"
 for notice in /in/notices/*; do
     [ -f "$notice" ] || continue
@@ -274,7 +300,7 @@ forbidden=$(find "$root" \( -type f -o -type l \) \( \
     -name 'libSDL2.so*' -o -name 'libSDL2-2.0.so*' -o -name 'libSDL3*' -o -name 'libSDL.so*' -o -name 'libSDL-*' -o \
     -name 'libssl.so*' -o -name 'libcrypto.so*' -o \
     -name 'libz.so*' -o -name 'libbz2.so*' -o -name 'libzstd.so*' -o \
-    -name 'libsqlite3.so*' -o -name 'libexpat.so*' -o -name 'libffi.so*' \
+    -name 'libsqlite3.so*' -o -name 'libexpat.so*' -o -name 'libffi.so*' -o -name 'libedit.so*' \
 \) -o -type d -name 'dri' -o -type d -name 'gconv' -o -type d -name 'alsa-lib')
 if [ -n "$forbidden" ]; then
     echo "ERROR: forbidden Runtime 1 system libraries present in runtime.sqfs:" >&2
@@ -306,10 +332,8 @@ doc_dir = root / "share/doc"
 installed = []
 EXPLICIT_LICENSES = {
     "libncursesw6": "MIT / X11",
-    "libpython3.14-minimal": "PSF-2.0",
-    "libpython3.14-stdlib": "PSF-2.0",
     "pygame-ce": "LGPL-2.1-or-later",
-    "python3.14-minimal": "PSF-2.0",
+    "python3.11": "PSF-2.0",
     "runtime-python": "MIT",
 }
 if doc_dir.is_dir():

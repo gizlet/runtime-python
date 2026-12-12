@@ -5,7 +5,6 @@
  "required": false,
  "packages": [],
  "standalone": [
-  "libdb5.3t64",
   "libdeflate0",
   "libfreetype6",
   "libgraphite2-3",
@@ -17,9 +16,6 @@
   "libncursesw6",
   "libopusfile0",
   "libpng16-16t64",
-  "libpython3.14-minimal",
-  "libpython3.14-stdlib",
-  "libreadline8t64",
   "libsdl2-image-2.0-0",
   "libsdl2-mixer-2.0-0",
   "libsdl2-ttf-2.0-0",
@@ -29,7 +25,6 @@
   "libwebpdemux2",
   "libxmp4",
   "media-types",
-  "python3.14-minimal",
   "tzdata"
  ],
  "prefer": {},

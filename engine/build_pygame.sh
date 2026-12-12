@@ -1,16 +1,23 @@
 #!/bin/sh
-# Compiles pygame-ce 2.5.8 for Python 3.14 (ARM64, NEON enabled) inside the
-# Debian forky (20261208T000000Z) sysroot, linking Runtime 1's SDL2 2.32.10 ABI
-# plus forky's SDL2_image, SDL2_mixer, SDL2_ttf, and FreeType 2.
+# Compiles pygame-ce 2.5.8 for our compiled CPython 3.11.18 (ARM64, NEON enabled)
+# inside the Debian forky (20261208T000000Z) sysroot, linking Runtime 1's SDL2
+# 2.32.10 ABI plus forky's SDL2_image, SDL2_mixer, SDL2_ttf, and FreeType 2.
 set -eu
 
 out=$1
 version=2.5.8
 
-mkdir -p /tmp/pygame-ce /tmp/sdl2 /tmp/pg-install /tmp/stage/doc
+mkdir -p /tmp/pygame-ce /tmp/sdl2 /tmp/py311 /tmp/pg-install /tmp/stage/doc
 tar -xzf /in/pygame-ce.tar.gz -C /tmp/pygame-ce --strip-components=1
 patch -d /tmp/pygame-ce -p1 < /in/pygame-ce-gizlet.patch
 tar -xzf /in/sdl2-dev.tar.gz -C /tmp/sdl2
+tar -xzf /in/cpython.tar.gz -C /tmp/py311
+
+py311=/tmp/py311/bin/python3.11
+[ -x "$py311" ] || { echo "staged python3.11 missing at $py311" >&2; exit 1; }
+py_ver=$("$py311" --version)
+echo "Building pygame-ce ${version} against: $py_ver"
+printf '%s\n' "$py_ver" | grep -q '^Python 3\.11\.'
 
 # Stage SDL2_image / SDL2_mixer / SDL2_ttf headers & import symlinks alongside
 # Runtime 1's SDL2 2.32.10 headers so #include "SDL.h" inside SDL_image.h etc.
@@ -40,21 +47,28 @@ Cflags: -I\${includedir} -I\${includedir}/SDL2
 EOF
 done
 
-export PKG_CONFIG_PATH=/tmp/sdl2/lib/pkgconfig
-export PKG_CONFIG_LIBDIR=/tmp/sdl2/lib/pkgconfig:/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
-export CFLAGS="-O2 -ffile-prefix-map=/tmp/pygame-ce/=pygame-ce/ -ffile-prefix-map=/tmp/sdl2/=sdl2/"
+cat > /tmp/py311-native.ini <<EOF
+[binaries]
+python = '${py311}'
+python3 = '${py311}'
+EOF
+
+export PKG_CONFIG_PATH=/tmp/py311/lib/pkgconfig:/tmp/sdl2/lib/pkgconfig
+export PKG_CONFIG_LIBDIR=/tmp/py311/lib/pkgconfig:/tmp/sdl2/lib/pkgconfig:/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
+export CFLAGS="-O2 -ffile-prefix-map=/tmp/pygame-ce/=pygame-ce/ -ffile-prefix-map=/tmp/sdl2/=sdl2/ -ffile-prefix-map=/tmp/py311/=py311/"
 export LDFLAGS="-Wl,--as-needed"
 
 sdl_ver=$(pkg-config --modversion sdl2)
 [ "$sdl_ver" = "2.32.10" ] || { echo "expected sdl2 2.32.10, got $sdl_ver" >&2; exit 1; }
-pkg-config --cflags --libs sdl2 SDL2_image SDL2_mixer SDL2_ttf freetype2
+pkg-config --cflags --libs python-3.11 sdl2 SDL2_image SDL2_mixer SDL2_ttf freetype2
 
 cpus=$(nproc 2>/dev/null || echo 4)
 meson setup /tmp/pg-build /tmp/pygame-ce \
+    --native-file /tmp/py311-native.ini \
     --buildtype=release \
     --prefix=/usr \
-    -Dpython.platlibdir=/usr/lib/python3/dist-packages \
-    -Dpython.purelibdir=/usr/lib/python3/dist-packages \
+    -Dpython.platlibdir=/usr/lib/python3.11/site-packages \
+    -Dpython.purelibdir=/usr/lib/python3.11/site-packages \
     -Dsdl_api=2 \
     -Dimage=enabled \
     -Dmixer=enabled \
@@ -66,10 +80,10 @@ meson setup /tmp/pg-build /tmp/pygame-ce \
     exit 1
 }
 
-# Verify build.ninja never pulled headers from /usr/include/SDL2 (sdl2-compat).
-if grep -q -- '-I/usr/include/SDL2' /tmp/pg-build/build.ninja; then
-    echo "ERROR: /usr/include/SDL2 leaked into pygame-ce build.ninja" >&2
-    grep -- '-I/usr/include/SDL2' /tmp/pg-build/build.ninja | head -n 10 >&2
+# Verify build.ninja never pulled headers from /usr/include/SDL2 (sdl2-compat) or system python3.14.
+if grep -qE -- '-I/usr/include/SDL2|-I/usr/include/python3\.14' /tmp/pg-build/build.ninja; then
+    echo "ERROR: system SDL2 or python3.14 headers leaked into pygame-ce build.ninja" >&2
+    grep -E -- '-I/usr/include/SDL2|-I/usr/include/python3\.14' /tmp/pg-build/build.ninja | head -n 10 >&2
     exit 1
 fi
 
@@ -84,9 +98,9 @@ DESTDIR=/tmp/pg-install meson install -C /tmp/pg-build --no-rebuild \
     exit 1
 }
 
-pg_dir=/tmp/pg-install/usr/lib/python3/dist-packages/pygame
-[ -d "$pg_dir" ] || { echo "pygame install dir missing: $pg_dir" >&2; ls -la /tmp/pg-install/usr/lib/python3/dist-packages >&2 || true; exit 1; }
-[ -f "$pg_dir/base.cpython-314-aarch64-linux-gnu.so" ] || { echo "pygame base C extension missing" >&2; ls -la "$pg_dir" >&2; exit 1; }
+pg_dir=/tmp/pg-install/usr/lib/python3.11/site-packages/pygame
+[ -d "$pg_dir" ] || { echo "pygame install dir missing: $pg_dir" >&2; ls -la /tmp/pg-install/usr/lib/python3.11/site-packages >&2 || true; exit 1; }
+[ -f "$pg_dir/base.cpython-311-aarch64-linux-gnu.so" ] || { echo "pygame cp311 base C extension missing" >&2; ls -la "$pg_dir" >&2; exit 1; }
 [ -f "$pg_dir/freesansbold.ttf" ] || { echo "pygame freesansbold.ttf missing" >&2; exit 1; }
 
 # Strip compiled extensions and scrub any build-time RPATH/RUNPATH.
@@ -105,11 +119,11 @@ find "$pg_dir" -type f -name '*.so' | sort | while read -r so; do
     fi
 done
 
-# Stage dist-packages + PEP 621 dist-info metadata.
-mkdir -p /tmp/stage/dist-packages
-cp -a "$pg_dir" /tmp/stage/dist-packages/pygame
+# Stage site-packages + PEP 621 dist-info metadata.
+mkdir -p /tmp/stage/site-packages
+cp -a "$pg_dir" /tmp/stage/site-packages/pygame
 
-dist_info="/tmp/stage/dist-packages/pygame_ce-${version}.dist-info"
+dist_info="/tmp/stage/site-packages/pygame_ce-${version}.dist-info"
 mkdir -p "$dist_info"
 cat > "$dist_info/METADATA" <<EOF
 Metadata-Version: 2.1
