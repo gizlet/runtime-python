@@ -1,0 +1,113 @@
+load("@gizlet_os//devops/bazel/debian:defs.bzl", "debian_rootfs")
+load(
+    "//bazel:runtime.bzl",
+    "engine_build",
+    "engine_runtime_sqfs",
+    "forky_sysroot",
+    "krun_vm_test",
+    "runtime1_fixture",
+    "sdl2_sysroot",
+)
+
+package(default_visibility = ["//visibility:public"])
+
+debian_rootfs(
+    name = "bookworm-root",
+    bootstrap_busybox = "@bookworm//:bootstrap/bin/busybox",
+    debs = "@bookworm//:debs",
+)
+
+forky_sysroot(
+    name = "forky-sysroot",
+    debs = "@forky_build//:debs",
+    out = "forky-sysroot.sqfs",
+    root = ":bookworm-root",
+    suite = "forky",
+)
+
+sdl2_sysroot(
+    name = "sdl2",
+    archive = "@upstream//:SDL2-2.32.10.tar.gz",
+    copyright_out = "sdl2.copyright",
+    dev_tar = "sdl2-dev.tar.gz",
+    root = ":forky-sysroot",
+    shared_lib = "libSDL2-2.0.so.0",
+)
+
+filegroup(
+    name = "sdl2-dev",
+    srcs = [":sdl2"],
+    output_group = "dev",
+)
+
+filegroup(
+    name = "sdl2-lib",
+    srcs = [":sdl2"],
+    output_group = "lib",
+)
+
+engine_build(
+    name = "pygame-ce",
+    cpus = 4,
+    inputs = {
+        "@upstream//:pygame_ce-2.5.8.tar.gz": "pygame-ce.tar.gz",
+        ":pygame-ce-gizlet.patch": "pygame-ce-gizlet.patch",
+        ":sdl2-dev": "sdl2-dev.tar.gz",
+    },
+    mem = 4096,
+    mnemonic = "PygameCE",
+    out = "pygame-ce-2.5.8-aarch64.tar.gz",
+    root = ":forky-sysroot",
+    script = "build_pygame.sh",
+)
+
+engine_runtime_sqfs(
+    name = "runtime",
+    debs = "@forky_runtime//:standalone_debs",
+    meta_out = "runtime-meta.json",
+    notices = {
+        "//:LICENSE": "runtime-python",
+    },
+    out = "runtime.sqfs",
+    payload = ":pygame-ce",
+    root = ":forky-sysroot",
+    script = "package_python.sh",
+)
+
+filegroup(
+    name = "runtime-sqfs",
+    srcs = [":runtime"],
+    output_group = "sqfs",
+)
+
+filegroup(
+    name = "runtime-meta",
+    srcs = [":runtime"],
+    output_group = "meta",
+)
+
+runtime1_fixture(
+    name = "runtime1-fixture",
+    debs = "@forky_runtime1//:debs",
+    out = "runtime1-fixture.tar.gz",
+    root = ":forky-sysroot",
+    sdl2 = ":sdl2-lib",
+)
+
+krun_vm_test(
+    name = "python_smoke_test",
+    cpus = 4,
+    data = [
+        ":runtime-sqfs",
+        ":runtime1-fixture",
+    ],
+    guest_args = [
+        "$(rootpath :runtime-sqfs)",
+        "$(rootpath :runtime1-fixture)",
+    ],
+    mem = 4096,
+    root = ":forky-sysroot",
+    size = "small",
+    src = "smoke_python.sh",
+    timeout = "moderate",
+)
