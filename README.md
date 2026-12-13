@@ -2,7 +2,7 @@
 
 Shared **CPython 3.11.18 + Pygame CE 2.5.8** (`cp311` ABI) ARM64 runtime (`io.gizlet.runtime-python`) for Gizlet OS and PortMaster (`io.gizlet.runtime-pm`).
 
-This revision requires a Runtime 1 image providing `libjpeg.so.62`, `libpng16.so.16` and `libfreetype.so.6` ([Gizlet OS #217](https://github.com/gizlet/os/pull/217)). Update the system runtime before installing this revision on an older card. The ARM64 smoke test loads the shared libraries from the Runtime 1 fixture.
+This revision requires Runtime 1 from Gizlet OS v0.11.9 or later, providing `libjpeg.so.62`, `libpng16.so.16` and `libfreetype.so.6` ([Gizlet OS #217](https://github.com/gizlet/os/pull/217)). Update the system runtime before installing this revision on an older card. The ARM64 smoke test loads the shared libraries from the Runtime 1 fixture.
 
 ## Overview
 
