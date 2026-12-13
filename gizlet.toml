@@ -1,8 +1,8 @@
 id = "io.gizlet.runtime-python"
 name = "Python 3.11 + Pygame Runtime"
-version = "3.11.18"
+version = "3.11.18.1"
 kind = "runtime"
-description = "Shared CPython 3.11 + Pygame CE ARM64 runtime for Gizlet OS PortMaster ports and Python games, linking Runtime 1 SDL2, Mesa EGL/GLES, ALSA, OpenSSL, and glibc."
+description = "Requires Gizlet OS 0.11.9 or later. Shared CPython 3.11 + Pygame CE ARM64 runtime for Gizlet OS PortMaster ports and Python games, linking Runtime 1 SDL2, Mesa EGL/GLES, ALSA, OpenSSL, and glibc."
 color = "#3776AB"
 license = "GPL-2.0-or-later"
 runtime = 1
@@ -11,7 +11,7 @@ runtime = 1
 zh-CN = "Python 3.11 + Pygame 运行时"
 
 [descriptions]
-zh-CN = "适用于 Gizlet OS PortMaster 移植游戏与 Python 游戏的共享 CPython 3.11 + Pygame CE 运行时，复用 Runtime 1 的 SDL2、Mesa EGL/GLES、ALSA、OpenSSL 与 glibc。"
+zh-CN = "需先升级到质子 OS 0.11.9 或更高版本。适用于 Gizlet OS PortMaster 移植游戏与 Python 游戏的共享 CPython 3.11 + Pygame CE 运行时，复用 Runtime 1 的 SDL2、Mesa EGL/GLES、ALSA、OpenSSL 与 glibc。"
 
 [links]
 website = "https://github.com/gizlet/runtime-python"
