@@ -37,6 +37,7 @@ tar -xzf "$rt1_tar" -C "$rt1"
 
 # 1. Assert zero forbidden Runtime 1 system libraries in runtime.sqfs.
 forbidden=$(find "$rootfs" \( \( -type f -o -type l \) \( \
+    -name 'libpng16.so*' -o -name 'libfreetype.so*' -o -name 'libjpeg.so*' -o \
     -name 'libc.so*' -o -name 'ld-linux-aarch64.so*' -o \
     -name 'libm.so*' -o -name 'libmvec.so*' -o -name 'libpthread.so*' -o \
     -name 'libdl.so*' -o -name 'librt.so*' -o -name 'libresolv.so*' -o \
@@ -94,6 +95,18 @@ done
 # 2. Check dynamic library resolution across binary, lib/*.so*, lib-dynload/*.so, and pygame/**/*.so.
 echo "=== Checking dynamic dependencies against Runtime 1 fixture ==="
 ld_lib_path="$rt1/lib:$rootfs/lib"
+for pair in \
+    libSDL2_image-2.0.so.0:libjpeg.so.62 \
+    libSDL2_image-2.0.so.0:libpng16.so.16 \
+    libSDL2_ttf-2.0.so.0:libfreetype.so.6; do
+    addon=${pair%:*}
+    dependency=${pair#*:}
+    resolved=$("$rt1/lib/ld-linux-aarch64.so.1" --inhibit-cache --library-path "$ld_lib_path" --list "$rootfs/lib/$addon")
+    grep -Fq "$dependency => $rt1/lib/$dependency " <<< "$resolved" || {
+        echo "FAIL: $addon did not load $dependency from Runtime 1" >&2
+        exit 1
+    }
+done
 checked_elfs=0
 while IFS= read -r -d '' elf; do
     checked_elfs=$((checked_elfs + 1))

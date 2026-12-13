@@ -288,6 +288,7 @@ done
 # Note: libSDL2_image*, libSDL2_mixer*, libSDL2_ttf* are SDL2 add-ons NOT in Runtime 1;
 # base libSDL2.so* and libSDL2-2.0.so* MUST come from Runtime 1.
 forbidden=$(find "$root" \( -type f -o -type l \) \( \
+    -name 'libpng16.so*' -o -name 'libfreetype.so*' -o -name 'libjpeg.so*' -o \
     -name 'libc.so*' -o -name 'ld-linux-aarch64.so*' -o \
     -name 'libm.so*' -o -name 'libmvec.so*' -o -name 'libpthread.so*' -o \
     -name 'libdl.so*' -o -name 'librt.so*' -o -name 'libresolv.so*' -o \

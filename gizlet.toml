@@ -1,6 +1,6 @@
 id = "io.gizlet.runtime-python"
 name = "Python 3.11 + Pygame Runtime"
-version = "3.11.18"
+version = "3.11.18.1"
 kind = "runtime"
 description = "Shared CPython 3.11 + Pygame CE ARM64 runtime for Gizlet OS PortMaster ports and Python games, linking Runtime 1 SDL2, Mesa EGL/GLES, ALSA, OpenSSL, and glibc."
 color = "#3776AB"
