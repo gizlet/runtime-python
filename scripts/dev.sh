@@ -24,7 +24,7 @@ bazel_test() { bazel test ${BAZEL_FLAGS:-} "$@"; }
 
 case ${1:-} in
     build)
-        bazel_build //engine:cpython //engine:pygame-ce //engine:runtime
+        bazel_build //engine:launch //engine:cpython //engine:pygame-ce //engine:runtime
         ;;
     test)
         sh -n engine/build_cpython.sh engine/build_pygame.sh engine/package_python.sh \
@@ -33,19 +33,20 @@ case ${1:-} in
         bash -n engine/smoke_python.sh
         "$python" -m py_compile scripts/manifest.py scripts/pack.py scripts/notice.py scripts/sources.py scripts/test_packaging.py scripts/update_lock.py
         "$python" scripts/test_packaging.py
-        bazel_test --test_output=errors //engine:python_smoke_test
-        bazel_build //engine:runtime
+        bazel_test --test_output=errors //engine:launch_unit_test //engine:python_smoke_test
+        bazel_build //engine:launch //engine:runtime
         ;;
     package)
         if [ "$#" -gt 2 ] || [ "${2:-$target}" != "$target" ]; then
             echo "This project packages $target." >&2
             exit 2
         fi
-        bazel_build //engine:runtime
+        bazel_build //engine:launch //engine:runtime
         mkdir -p "$dist"
         staging=$(mktemp -d)
         trap 'rm -rf "$staging"' EXIT
-        mkdir -p "$staging/licenses"
+        mkdir -p "$staging/bin" "$staging/licenses"
+        install -m 0755 bazel-bin/engine/launch "$staging/bin/launch"
         install -m 0644 bazel-bin/engine/runtime.sqfs "$staging/runtime.sqfs"
         install -m 0644 LICENSE "$staging/LICENSE"
         install -m 0644 LICENSE "$staging/licenses/runtime-python-MIT.txt"
@@ -69,6 +70,10 @@ case ${1:-} in
             echo "Packaged runtime.sqfs differs from bazel-bin/engine/runtime.sqfs" >&2
             exit 1
         }
+        cmp -s "$work/pkg/bin/launch" "$project/bazel-bin/engine/launch" || {
+            echo "Packaged bin/launch differs from bazel-bin/engine/launch" >&2
+            exit 1
+        }
         "$python" - "$work/pkg/manifest.json" "$project/gizlet.toml" <<'PY'
 import json, sys, tomllib
 m = json.loads(open(sys.argv[1]).read())
@@ -82,12 +87,13 @@ assert m["version"] == t["version"], m
 assert m["runtime"] == t.get("runtime", 1) == 1, m
 assert m["target"] == pkg["target"], m
 assert m["tier"] == pkg["tier"], m
+assert m["entry"] == pkg["entry"] == "bin/launch", m
 assert m["rootfs"] == pkg["rootfs"] == "runtime.sqfs", m
 assert m["mount_names"] == pkg["mount_names"] == [
     "python_3.11.squashfs",
     "python3.squashfs",
 ], m
-assert "entry" not in m, m
+assert "runtimes" not in m, m
 PY
         bazel_test --test_output=errors //engine:python_smoke_test
         echo "Smoke verification passed for $gzl"
@@ -96,7 +102,8 @@ PY
         "$python" scripts/sources.py
         ;;
     run)
-        echo "io.gizlet.runtime-python is a shared engine runtime mounted by runner io.gizlet.runtime-pm (or invoked via bin/python3 against Runtime 1)." >&2
+        echo "Usage: bin/launch run --dir=<dir> --entry=<relpath> --save=<save_dir> [-- [--gptk=<relpath.gptk>] <app_args...>]" >&2
+        echo "On Gizlet OS, reference runner = \"github.com/gizlet/runtime-python\" directly in gizlet.toml (or mount via mount_names from io.gizlet.runtime-pm)." >&2
         exit 2
         ;;
     *)
