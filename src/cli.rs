@@ -379,10 +379,19 @@ pub fn join_library_paths(leading: &[&Path], existing: Option<&OsStr>) -> OsStri
 
 /// Plans how to execute `target_bin` against `runtime_1`: prefers `bin/gizlet-run`
 /// when executable, otherwise invokes `lib/ld-linux-aarch64.so.1 --library-path ...`.
+///
+/// When `argv0` is set, `--argv0 <argv0>` is inserted immediately before `target_bin`
+/// on both paths. `gizlet/os/runtime/gizlet-run.c` copies `argv[1..]` verbatim after
+/// `ld-linux-aarch64.so.1 --library-path <libpath>`, so glibc's `ld.so` parses
+/// `--argv0` directly, matching `engine/package_python.sh` and keeping `sys.executable`
+/// pointed at the relocatable `bin/python3` wrapper for `subprocess` and
+/// `multiprocessing` (`spawn`).
+#[allow(clippy::too_many_arguments)]
 pub fn build_loader_invocation<F>(
     runtime_1: &Path,
     extra_lib_dir: Option<&Path>,
     existing_ld_library_path: Option<&OsStr>,
+    argv0: Option<&Path>,
     target_bin: &Path,
     target_args: &[OsString],
     is_exec: F,
@@ -390,9 +399,16 @@ pub fn build_loader_invocation<F>(
 where
     F: Fn(&Path) -> bool,
 {
+    let argv0 = argv0.filter(|p| !p.as_os_str().is_empty());
+    let argv0_len = if argv0.is_some() { 2 } else { 0 };
+
     let gizlet_run = runtime_1.join("bin/gizlet-run");
     if is_exec(&gizlet_run) {
-        let mut args = Vec::with_capacity(1 + target_args.len());
+        let mut args = Vec::with_capacity(argv0_len + 1 + target_args.len());
+        if let Some(name) = argv0 {
+            args.push(OsString::from("--argv0"));
+            args.push(name.as_os_str().to_os_string());
+        }
         args.push(target_bin.as_os_str().to_os_string());
         args.extend(target_args.iter().cloned());
         return Ok(LoaderInvocation {
@@ -410,9 +426,13 @@ where
             leading.push(extra);
         }
         let lib_path = join_library_paths(&leading, existing_ld_library_path);
-        let mut args = Vec::with_capacity(3 + target_args.len());
+        let mut args = Vec::with_capacity(3 + argv0_len + target_args.len());
         args.push(OsString::from("--library-path"));
         args.push(lib_path);
+        if let Some(name) = argv0 {
+            args.push(OsString::from("--argv0"));
+            args.push(name.as_os_str().to_os_string());
+        }
         args.push(target_bin.as_os_str().to_os_string());
         args.extend(target_args.iter().cloned());
         return Ok(LoaderInvocation {
@@ -493,6 +513,14 @@ where
     FE: Fn(&Path) -> bool,
     FD: Fn(&Path) -> bool,
 {
+    let python_wrapper = runner_root.join("bin/python3");
+    if !is_exec(&python_wrapper) {
+        return Err(format!(
+            "relocatable Python wrapper {} is missing or not executable",
+            python_wrapper.display()
+        ));
+    }
+
     let mut python_args = Vec::with_capacity(1 + cfg.args.len());
     python_args.push(canon_entry.as_os_str().to_os_string());
     python_args.extend(cfg.args.iter().cloned());
@@ -503,6 +531,7 @@ where
         runtime_1,
         has_runner_lib.then_some(runner_lib.as_path()),
         cfg.env.ld_library_path.as_deref(),
+        Some(&python_wrapper),
         python_bin,
         &python_args,
         is_exec,
@@ -575,7 +604,8 @@ where
         OsString::from("-c"),
         canon_gptk.as_os_str().to_os_string(),
     ];
-    let loader = build_loader_invocation(runtime_1, None, None, &gptokeyb, &target_args, is_exec)?;
+    let loader =
+        build_loader_invocation(runtime_1, None, None, None, &gptokeyb, &target_args, is_exec)?;
 
     let mut env = Vec::new();
     push_common_env(&mut env, cfg, canon_dir, dirs, runtime_1, &loader, &is_dir);
@@ -921,7 +951,7 @@ mod tests {
             Path::new("/rt1"),
             Path::new("/mnt/py"),
             Path::new("/mnt/py/libexec/python3.11"),
-            |p| p == Path::new("/rt1/bin/gizlet-run"),
+            |p| p == Path::new("/rt1/bin/gizlet-run") || p == Path::new("/mnt/py/bin/python3"),
             |p| p == Path::new("/mnt/py/lib") || p == Path::new("/mnt/py/share/zoneinfo"),
         )
         .unwrap();
@@ -930,6 +960,8 @@ mod tests {
         assert_eq!(
             spec.args,
             os(&[
+                "--argv0",
+                "/mnt/py/bin/python3",
                 "/mnt/py/libexec/python3.11",
                 "/app/main.py",
                 "--flag",
@@ -989,7 +1021,7 @@ mod tests {
             Path::new("/rt1"),
             Path::new("/mnt/py"),
             Path::new("/mnt/py/libexec/python3.11"),
-            |p| p == Path::new("/rt1/bin/gizlet-run"),
+            |p| p == Path::new("/rt1/bin/gizlet-run") || p == Path::new("/mnt/py/bin/python3"),
             |_| false,
         )
         .unwrap();
@@ -1007,7 +1039,7 @@ mod tests {
             Path::new("/rt1"),
             Path::new("/mnt/py"),
             Path::new("/mnt/py/libexec/python3.11"),
-            |p| p == Path::new("/rt1/bin/gizlet-run"),
+            |p| p == Path::new("/rt1/bin/gizlet-run") || p == Path::new("/mnt/py/bin/python3"),
             |p| p == Path::new("/mnt/py/share/zoneinfo"),
         )
         .unwrap();
@@ -1043,7 +1075,10 @@ mod tests {
             Path::new("/rt1"),
             Path::new("/mnt/py"),
             Path::new("/mnt/py/libexec/python3.11"),
-            |p| p == Path::new("/rt1/lib/ld-linux-aarch64.so.1"),
+            |p| {
+                p == Path::new("/rt1/lib/ld-linux-aarch64.so.1")
+                    || p == Path::new("/mnt/py/bin/python3")
+            },
             |p| p == Path::new("/mnt/py/lib") || p == Path::new("/rt1/lib/ossl-modules"),
         )
         .unwrap();
@@ -1057,6 +1092,8 @@ mod tests {
             os(&[
                 "--library-path",
                 "/rt1/lib:/mnt/py/lib:/extra/ld",
+                "--argv0",
+                "/mnt/py/bin/python3",
                 "/mnt/py/libexec/python3.11",
                 "/app/pkg",
                 "--headless",
@@ -1098,7 +1135,10 @@ mod tests {
             Path::new("/rt1"),
             Path::new("/mnt/py"),
             Path::new("/mnt/py/libexec/python3.11"),
-            |p| p == Path::new("/rt1/lib/ld-linux-aarch64.so.1"),
+            |p| {
+                p == Path::new("/rt1/lib/ld-linux-aarch64.so.1")
+                    || p == Path::new("/mnt/py/bin/python3")
+            },
             |_| false,
         )
         .unwrap();
@@ -1107,6 +1147,8 @@ mod tests {
             os(&[
                 "--library-path",
                 "/rt1/lib",
+                "--argv0",
+                "/mnt/py/bin/python3",
                 "/mnt/py/libexec/python3.11",
                 "/app/main.py",
             ])
@@ -1216,10 +1258,24 @@ mod tests {
             Path::new("/rt1"),
             Path::new("/mnt/py"),
             Path::new("/mnt/py/libexec/python3.11"),
-            |_| false,
+            |p| p == Path::new("/mnt/py/bin/python3"),
             |_| false,
         )
         .unwrap_err();
         assert!(err.contains("gizlet-run"), "{err}");
+
+        let wrapper_err = plan_engine_launch(
+            &cfg,
+            Path::new("/app"),
+            Path::new("/app/main.py"),
+            &sample_dirs(),
+            Path::new("/rt1"),
+            Path::new("/mnt/py"),
+            Path::new("/mnt/py/libexec/python3.11"),
+            |p| p == Path::new("/rt1/bin/gizlet-run"),
+            |_| false,
+        )
+        .unwrap_err();
+        assert!(wrapper_err.contains("bin/python3"), "{wrapper_err}");
     }
 }

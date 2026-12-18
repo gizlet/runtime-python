@@ -133,12 +133,14 @@ krun_vm_test(
     name = "python_smoke_test",
     cpus = 4,
     data = [
+        ":launch",
         ":runtime-sqfs",
         ":runtime1-fixture",
     ],
     guest_args = [
         "$(rootpath :runtime-sqfs)",
         "$(rootpath :runtime1-fixture)",
+        "$(rootpath :launch)",
     ],
     mem = 4096,
     root = ":forky-sysroot",

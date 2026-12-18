@@ -21,6 +21,7 @@ set -eu
 
 sqfs=$1
 rt1_tar=$2
+launch_bin=${3:?usage: smoke_python.sh RUNTIME_SQFS RUNTIME1_TAR LAUNCH_BIN}
 
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work" 2>/dev/null || true; rm -rf "$work"' EXIT
@@ -344,6 +345,139 @@ assert "SUBPROC_OK" in sub.stdout, sub.stdout
 pygame.quit()
 print(f"PYGAME_SMOKE_OK: Python {sys.version.split()[0]}, pygame-ce {pygame.ver}, SDL {sdl_ver}, uid={os.getuid()}")
 PY
+
+# 4f. Verify Schema 3 bin/launch runner through both gizlet-run and ld.so fallback paths.
+echo "=== Running Schema 3 bin/launch runner checks (gizlet-run and ld.so fallback) ==="
+pkg_dir="$work/runner pkg"
+mkdir -p "$pkg_dir/bin"
+install -m 0555 "$launch_bin" "$pkg_dir/bin/launch"
+chmod 0555 "$pkg_dir" "$pkg_dir/bin"
+
+ro_app="$work/ro-app"
+mkdir -p "$ro_app"
+cat > "$ro_app/helper.py" <<'PY'
+VALUE = "helper-ok"
+PY
+cat > "$ro_app/main.py" <<'PY'
+import os
+import pathlib
+import subprocess
+import sys
+
+expected_wrapper = os.environ["EXPECTED_WRAPPER"]
+expected_root = str(pathlib.Path(expected_wrapper).parent.parent)
+save_dir = pathlib.Path(os.environ["EXPECTED_SAVE"]).resolve()
+app_dir = pathlib.Path(os.environ["EXPECTED_APP"]).resolve()
+
+assert os.getuid() == 20001, f"expected uid 20001, got {os.getuid()}"
+assert "NoNewPrivs:\t1" in pathlib.Path("/proc/self/status").read_text(), "expected NoNewPrivs: 1"
+assert sys.argv[1:] == ["--smoke-arg", "with space"], f"unexpected argv: {sys.argv}"
+assert pathlib.Path.cwd().resolve() == app_dir, f"cwd={pathlib.Path.cwd()} != {app_dir}"
+assert os.environ.get("PYTHONHOME") == expected_root, f"PYTHONHOME={os.environ.get('PYTHONHOME')!r}"
+assert sys.executable == expected_wrapper, f"sys.executable={sys.executable!r} != {expected_wrapper!r}"
+
+expected_pycache = save_dir / "pycache"
+assert os.environ.get("PYTHONPYCACHEPREFIX") == str(expected_pycache), (
+    f"PYTHONPYCACHEPREFIX={os.environ.get('PYTHONPYCACHEPREFIX')!r} != {str(expected_pycache)!r}"
+)
+
+import helper  # noqa: E402
+assert helper.VALUE == "helper-ok"
+pycs = list(expected_pycache.rglob("helper.cpython-311.pyc"))
+assert pycs, f"expected helper.cpython-311.pyc under {expected_pycache}"
+app_entries = sorted(p.relative_to(app_dir).as_posix() for p in app_dir.rglob("*"))
+assert app_entries == ["helper.py", "main.py"], f"unexpected files in read-only app: {app_entries}"
+
+child_code = """
+import os, pathlib, sys
+import pygame
+expected_wrapper = os.environ["EXPECTED_WRAPPER"]
+rt1_lib = pathlib.Path(os.environ["EXPECTED_RT1_LIB"]).resolve()
+assert sys.executable == expected_wrapper, f"child sys.executable={sys.executable!r} != {expected_wrapper!r}"
+maps = pathlib.Path("/proc/self/maps").read_text().splitlines()
+mapped = {parts[5].strip() for line in maps if len(parts := line.split(None, 5)) == 6}
+expected_ld = str((rt1_lib / "ld-linux-aarch64.so.1").resolve())
+expected_libc = str((rt1_lib / "libc.so.6").resolve())
+assert expected_ld in mapped, f"missing {expected_ld} in {sorted(p for p in mapped if 'ld-linux' in p)}"
+assert expected_libc in mapped, f"missing {expected_libc} in {sorted(p for p in mapped if 'libc.so' in p)}"
+host_libs = [p for p in mapped if p.startswith(("/lib/", "/usr/lib/")) and os.path.basename(p) in ("ld-linux-aarch64.so.1", "libc.so.6")]
+assert not host_libs, f"host glibc mapped in child: {host_libs}"
+print(f"CHILD_OK:{sys.executable}:{pygame.ver}")
+"""
+child_env = {k: v for k, v in os.environ.items() if k != "LD_LIBRARY_PATH"}
+try:
+    sub = subprocess.run(
+        [sys.executable, "-c", child_code],
+        env=child_env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+except subprocess.CalledProcessError as exc:
+    raise AssertionError(
+        f"child exited {exc.returncode}\nstdout:\n{exc.stdout}\nstderr:\n{exc.stderr}"
+    ) from exc
+assert f"CHILD_OK:{expected_wrapper}:" in sub.stdout, (sub.stdout, sub.stderr)
+print(f"RUNNER_OK:{os.environ['RUNNER_MODE']}:{sub.stdout.strip()}")
+PY
+chmod 0444 "$ro_app/helper.py" "$ro_app/main.py"
+chmod 0555 "$ro_app"
+
+rt1_with_run="$work/rt1-with-run"
+mkdir -p "$rt1_with_run/bin"
+for item in "$rt1"/*; do
+    ln -s "$item" "$rt1_with_run/$(basename "$item")"
+done
+cat > "$rt1_with_run/bin/gizlet-run" <<'EOF'
+#!/bin/sh
+set -eu
+rt1=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+if [ -n "${GIZLET_RUN_MARKER:-}" ]; then
+    printf '%s\n' "$@" > "$GIZLET_RUN_MARKER"
+fi
+exec "$rt1/lib/ld-linux-aarch64.so.1" --library-path "$rt1/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$@"
+EOF
+chmod 0555 "$rt1_with_run/bin/gizlet-run" "$rt1_with_run/bin" "$rt1_with_run"
+
+expected_wrapper="$(readlink -f "$rootfs")/bin/python3"
+mkdir -p "$u_home/runner-saves"
+chown 20001:20001 "$u_home/runner-saves"
+
+run_launch_mode() {
+    mode=$1
+    rt1_arg=$2
+    marker=$3
+    save_dir="$u_home/runner-saves/$mode"
+    setpriv --reuid=20001 --regid=20001 --clear-groups --no-new-privs \
+        env -i \
+            PATH=/usr/bin:/bin \
+            GIZLET_RUNNER_ROOT="$rootfs" \
+            GIZLET_RUNTIME_1="$rt1_arg" \
+            GIZLET_RUN_MARKER="$marker" \
+            PYTHONHOME=/usr \
+            SDL_VIDEODRIVER=dummy \
+            SDL_AUDIODRIVER=dummy \
+            LD_BIND_NOW=1 \
+            RUNNER_MODE="$mode" \
+            EXPECTED_WRAPPER="$expected_wrapper" \
+            EXPECTED_SAVE="$save_dir" \
+            EXPECTED_APP="$ro_app" \
+            EXPECTED_RT1_LIB="$rt1/lib" \
+            "$pkg_dir/bin/launch" run --dir="$ro_app" --entry=main.py --save="$save_dir" -- --smoke-arg "with space"
+}
+
+gizlet_marker="$u_home/runner-saves/gizlet-run.marker"
+run_launch_mode "gizlet-run" "$rt1_with_run" "$gizlet_marker"
+[ -s "$gizlet_marker" ] || { echo "FAIL: gizlet-run marker was not written" >&2; exit 1; }
+expected_head=$(printf '%s\n%s\n%s' "--argv0" "$expected_wrapper" "$(readlink -f "$rootfs")/libexec/python3.11")
+actual_head=$(head -n 3 "$gizlet_marker")
+[ "$actual_head" = "$expected_head" ] || {
+    echo "FAIL: unexpected gizlet-run leading args:" >&2
+    cat "$gizlet_marker" >&2
+    exit 1
+}
+
+run_launch_mode "ldso-fallback" "$rt1" ""
 
 # 5. Assert zero orphan processes owned by UID 20001 remain after exit.
 orphans=$(awk '/^Uid:/ { if ($2 == 20001) print FILENAME }' /proc/[0-9]*/status 2>/dev/null || true)

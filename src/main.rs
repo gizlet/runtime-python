@@ -3,9 +3,10 @@
 //! Invoked by Gizlet OS Launcher as:
 //!   `bin/launch run --dir=<dir> --entry=<relpath> --save=<save_dir> [-- <args...>]`
 //!
-//! Launches `libexec/python3.11 <entry> [args...]` directly against Gizlet OS Runtime 1
-//! (preferring `bin/gizlet-run`, falling back to `lib/ld-linux-aarch64.so.1`), matching
-//! the `bin/python3` wrapper environment (`PYTHONHOME`, `PYTHONTZPATH`, `TZDIR`,
+//! Launches `libexec/python3.11 <entry> [args...]` via Gizlet OS Runtime 1
+//! (preferring `bin/gizlet-run`, falling back to `lib/ld-linux-aarch64.so.1`) with
+//! `--argv0 <runner_root>/bin/python3` so `sys.executable` preserves the relocatable
+//! wrapper, matching `bin/python3`'s environment (`PYTHONHOME`, `PYTHONTZPATH`, `TZDIR`,
 //! `LD_LIBRARY_PATH`), and optionally supervising a `gptokeyb2` companion when `--gptk` is set.
 
 mod cli;
@@ -599,6 +600,7 @@ mod tests {
         let runner = root.join("runner");
         let rt1 = root.join("rt1");
         fs::create_dir_all(&app).unwrap();
+        fs::create_dir_all(runner.join("bin")).unwrap();
         fs::create_dir_all(runner.join("libexec")).unwrap();
         fs::create_dir_all(runner.join("lib")).unwrap();
         fs::create_dir_all(runner.join("share/zoneinfo")).unwrap();
@@ -606,6 +608,7 @@ mod tests {
         fs::create_dir_all(rt1.join("lib")).unwrap();
         fs::write(app.join("main.py"), "print('hi')\n").unwrap();
         fs::write(app.join("controls.gptk"), "a = space\n").unwrap();
+        write_exec_script(&runner.join("bin/python3"), "#!/bin/sh\nexit 0\n");
         write_exec_script(&runner.join("libexec/python3.11"), "#!/bin/sh\nexit 0\n");
         fs::write(rt1.join("lib/libinterpose.aarch64.so"), b"fake").unwrap();
 
@@ -717,7 +720,8 @@ mod tests {
         assert!(dump.contains(&format!("CWD={}\n", canon_dir.display())), "{dump}");
         assert!(
             dump.contains(&format!(
-                "ARGS={} {} --debug\n",
+                "ARGS=--argv0 {} {} {} --debug\n",
+                canon_runner.join("bin/python3").display(),
                 canon_py.display(),
                 canon_entry.display()
             )),
